@@ -1,6 +1,7 @@
-
-#hechos en tupla (sujeto, predicado, objeto)
-hechos={ 
+# ==============================================================================
+# 1. BASE DE CONOCIMIENTO (Hechos y Reglas)
+# ==============================================================================
+hechos = {
     # Ontología de estilos de aprendizaje VARK
     ("visual", "es_un", "estilo"),
     ("auditivo", "es_un", "estilo"),
@@ -8,7 +9,7 @@ hechos={
     ("kinestesico", "es_un", "estilo"),
     ("multimodal", "es_un", "estilo"),
 
-    # Condiciones de apoyo para cada estilo de aprendizaje
+    # Condiciones de apoyo para cada estilo
     ("visual", "requiere", "representacion_grafica"),
     ("auditivo", "requiere", "representacion_auditiva"),
     ("lectura_escritura", "requiere", "representacion_textual"),
@@ -16,49 +17,77 @@ hechos={
     ("multimodal", "requiere", "varias_modalidades"),
 
     # Técnicas de aprendizaje efectivas para cada estilo
-    ("visual", "tecnica", "mapas mentales"),
-    ("auditivo", "tecnica", "grabacion de audios"),
-    ("lectura_escritura", "tecnica", "apuntes y resúmenes"),
-    ("kinestesico", "tecnica", "practicas fisicas"),
-    ("multimodal", "tecnica", "combinacion de mapas, audios y practica"),
+    ("visual", "tecnica", "mapas mentales, diagramas de flujo y codificación por colores"),
+    ("auditivo", "tecnica", "grabación de audios, debates y explicaciones en voz alta"),
+    ("lectura_escritura", "tecnica", "elaboración de apuntes, listas estructuradas y resúmenes"),
+    ("kinestesico", "tecnica", "prácticas físicas, simulaciones, laboratorios y casos reales"),
+    ("multimodal", "tecnica", "integración flexible de las técnicas de sus estilos dominantes"),
+}
 
-    # Sujetos de prueba (preferencias que el motor usará para inferir)
-    ("estudiante_1", "prefiere", "representacion_grafica"),
-    ("estudiante_2", "prefiere", "representacion_practica"),
-    ("estudiante_3", "prefiere", "varias_modalidades"),
-    }
+# Descripciones pedagógicas para construir la explicación al usuario
+descripciones_estilo = {
+    "visual": "procesas y retienes mejor la información cuando se presenta de forma espacial mediante imágenes, esquemas, gráficos y relaciones visuales.",
+    "auditivo": "aprendes con mayor eficacia al escuchar explicaciones, dialogar, debatir ideas y verbalizar los conceptos en voz alta.",
+    "lectura_escritura": "tienes afinidad por la palabra escrita; asimilas mejor los conceptos leyendo textos detallados, tomando notas y redactando resúmenes.",
+    "kinestesico": "comprendes y memorizas mejor a través de la experiencia directa, la práctica, el movimiento y la aplicación en situaciones reales.",
+    "multimodal": "no dependes de un único canal sensorial, sino que combinas múltiples formas de representación para construir tu aprendizaje."
+}
 
-#consulta de hechos, utiliza una tupla (sujeto, predicado, objeto) con valores 
-# None como comodín para cualquier valor, respondiendo diferentes consultas sobre los hechos
-def consultar_estilo(s=None, p=None, o=None):
-        return [(a, b, c) for (a, b, c) in hechos 
-                if s in (None, a) 
-                and p in (None, b) 
-                and o in (None, c)]
-
-# 2. CONSULTAS DIRECTAS Y SUBCONJUNTOS-----------------------------------------------------------------
-#regla 1, se extrae todas las x que sean estilos de aprendizaje 
-tecnicas_validas = {x for (x, r, y) in hechos if r == "es_un" and y == "estilo"}
-
-#regla 2, se extrae todas las x que requieran de y, y se guardan en un sub-conjunto
-condiciones_apoyo = {(x, y) for (x, r, y) in hechos if r == "requiere"}
-
-#regla 3, se extrae todas las x que tengan y como tecnica efectiva, y se guardan en un sub-conjunto
-tecnicas_efectivas = {(x, y) for (x, r, y) in hechos if r == "tecnica"}
-
-# 3. REGLAS DE INFERENCIA (Cláusulas de Horn: cabeza <- cuerpo)-----------------------------------------------
+# Reglas de Inferencia (Cláusulas de Horn: cabeza <- cuerpo)
 reglas = [
-    # Regla 1: Si ?X prefiere ?R, y ?E es un estilo que requiere ?R -> ?X tiene estilo ?E
+    # Regla 1 (r1): Estilo Visual
     {
-        "cabeza": ("?X", "tiene_estilo", "?E"),
+        "nombre": "Regla 1 (Clasificación Visual)",
+        "cabeza": ("?X", "tiene_estilo", "visual"),
         "cuerpo": [
-            ("?X", "prefiere", "?R"),
-            ("?E", "es_un", "estilo"),
-            ("?E", "requiere", "?R")
+            ("?X", "prefiere", "representacion_grafica"),
+            ("visual", "es_un", "estilo"),
+            ("visual", "requiere", "representacion_grafica")
         ]
     },
-    # Regla 2: Si ?X tiene estilo ?E, y ?E tiene tecnica ?T -> recomendar ?T a ?X
+    # Regla 2 (r2): Estilo Auditivo
     {
+        "nombre": "Regla 2 (Clasificación Auditiva)",
+        "cabeza": ("?X", "tiene_estilo", "auditivo"),
+        "cuerpo": [
+            ("?X", "prefiere", "representacion_auditiva"),
+            ("auditivo", "es_un", "estilo"),
+            ("auditivo", "requiere", "representacion_auditiva")
+        ]
+    },
+    # Regla 3 (r3): Estilo Lectura/Escritura
+    {
+        "nombre": "Regla 3 (Clasificación Lectura/Escritura)",
+        "cabeza": ("?X", "tiene_estilo", "lectura_escritura"),
+        "cuerpo": [
+            ("?X", "prefiere", "representacion_textual"),
+            ("lectura_escritura", "es_un", "estilo"),
+            ("lectura_escritura", "requiere", "representacion_textual")
+        ]
+    },
+    # Regla 4 (r4): Estilo Kinestésico
+    {
+        "nombre": "Regla 4 (Clasificación Kinestésica)",
+        "cabeza": ("?X", "tiene_estilo", "kinestesico"),
+        "cuerpo": [
+            ("?X", "prefiere", "representacion_practica"),
+            ("kinestesico", "es_un", "estilo"),
+            ("kinestesico", "requiere", "representacion_practica")
+        ]
+    },
+    # Regla 5 (r5): Estilo Multimodal
+    {
+        "nombre": "Regla 5 (Clasificación Multimodal)",
+        "cabeza": ("?X", "tiene_estilo", "multimodal"),
+        "cuerpo": [
+            ("?X", "prefiere", "varias_modalidades"),
+            ("multimodal", "es_un", "estilo"),
+            ("multimodal", "requiere", "varias_modalidades")
+        ]
+    },
+    # Regla 6 (r6): Recomendación de técnica a partir del estilo inferido
+    {
+        "nombre": "Regla 6 (Asignación de Técnica)",
         "cabeza": ("?X", "recomendar_tecnica", "?T"),
         "cuerpo": [
             ("?X", "tiene_estilo", "?E"),
@@ -67,7 +96,9 @@ reglas = [
     }
 ]
 
-# 4. MOTOR DE INFERENCIA (Unificación y Resolución SLD)---------------------
+# ==============================================================================
+# 2. MOTOR DE INFERENCIA (Unificación y Resolución SLD con Traza)
+# ==============================================================================
 def es_variable(termino):
     return isinstance(termino, str) and termino.startswith("?")
 
@@ -94,56 +125,102 @@ def unificar(meta, objetivo, sustituciones):
         elif es_variable(o):
             nueva_sust[o] = m
         else:
-            return None  # Fallo en la unificación
+            return None
     return nueva_sust
 
-def resolver_sld(metas, sustituciones=None):
-    """Algoritmo SLD: encadenamiento hacia atrás con backtracking."""
+def resolver_sld(metas, sustituciones=None, traza=None):
+    """Algoritmo SLD: encadenamiento hacia atrás con backtracking y registro de reglas."""
     if sustituciones is None:
         sustituciones = {}
+    if traza is None:
+        traza = []
 
-    # Caso base: no quedan metas pendientes (éxito)
+    # Caso base: éxito
     if not metas:
-        yield sustituciones
+        yield sustituciones, traza
         return
 
-    # 1. Selección (izquierda a derecha)
     meta_actual = aplicar_sustitucion(metas[0], sustituciones)
     metas_restantes = metas[1:]
 
-    # 2. Búsqueda en hechos
+    # Búsqueda en hechos
     for hecho in hechos:
         sust = unificar(meta_actual, hecho, sustituciones)
         if sust is not None:
-            yield from resolver_sld(metas_restantes, sust)
+            yield from resolver_sld(metas_restantes, sust, traza + [f"Hecho verificado: {hecho}"])
 
-    # 3. Búsqueda en reglas
+    # Búsqueda en reglas
     for regla in reglas:
         sust = unificar(meta_actual, regla["cabeza"], sustituciones)
         if sust is not None:
             nuevas_metas = regla["cuerpo"] + metas_restantes
-            yield from resolver_sld(nuevas_metas, sust)
+            yield from resolver_sld(nuevas_metas, sust, traza + [f"Regla disparada: {regla['nombre']}"])
 
-#prueba ------------------------------------------------------------------------------------------------
-if __name__ == "__main__":
-    # --- Prueba original sobre la ontología ---
-    perfil = "visual"
-    print("=== Consulta directa a la base de hechos ===")
-    print(f"'{perfil}' es un estilo de aprendizaje: {perfil in tecnicas_validas}")
-    print(f"Condiciones de apoyo para '{perfil}': {[y for (x, y) in condiciones_apoyo if x == perfil]}")
-    print(f"Técnicas recomendadas para '{perfil}': {[y for (x, y) in tecnicas_efectivas if x == perfil]}")
+# ==============================================================================
+# 3. INTERFAZ DE CONEXIÓN CON EL FORMULARIO
+# ==============================================================================
+def diagnosticar_usuario(usuario, puntajes):
+    # Recibe el diccionario de puntajes totales del formulario:
+    #{'visual': int, 'auditivo': int, 'lectura_escritura': int, 'kinestesico': int}
+    #Inserta los hechos en la base de conocimiento y ejecuta el motor SLD.
+    mapa_representacion = {
+        "visual": "representacion_grafica",
+        "auditivo": "representacion_auditiva",
+        "lectura_escritura": "representacion_textual",
+        "kinestesico": "representacion_practica"
+    }
 
-    # --- Prueba del Motor de Inferencia SLD ---
-    print("\n=== Resultados del Motor de Inferencia SLD ===")
-    sujetos = ["estudiante_1", "estudiante_2", "estudiante_3"]
+    max_puntos = max(puntajes.values())
+    ganadores = [estilo for estilo, pts in puntajes.items() if pts == max_puntos]
 
-    for sujeto in sujetos:
-        print(f"\nAnálisis para: {sujeto}")
-        
-        # Inferir estilo
-        for sol in resolver_sld([(sujeto, "tiene_estilo", "?Estilo")]):
-            print(f"  -> Estilo inferido: {resolver_valor('?Estilo', sol)}")
+    # Registrar el hecho de preferencia en la base de conocimiento
+    if len(ganadores) > 1:
+        hechos.add((usuario, "prefiere", "varias_modalidades"))
+    else:
+        hechos.add((usuario, "prefiere", mapa_representacion[ganadores[0]]))
 
-        # Inferir técnica recomendada (encadena Regla 2 -> Regla 1 -> Hechos)
-        for sol in resolver_sld([(sujeto, "recomendar_tecnica", "?Tecnica")]):
-            print(f"  -> Técnica recomendada: {resolver_valor('?Tecnica', sol)}")
+    # Ejecutar consulta principal al motor SLD
+    soluciones = list(resolver_sld([(usuario, "recomendar_tecnica", "?Tecnica")]))
+    sust, traza = soluciones[0]
+
+    # Obtener estilo inferido
+    sol_estilo = list(resolver_sld([(usuario, "tiene_estilo", "?Estilo")]))
+    estilo_inferido = resolver_valor("?Estilo", sol_estilo[0][0])
+    tecnica_general = resolver_valor("?Tecnica", sust)
+
+    # Construir reporte y explicación
+    print("\n" + "=" * 65)
+    print("DIAGNÓSTICO DEL SISTEMA EXPERTO VARK")
+    print("Puntaje por categoría:")
+    for est, pts in puntajes.items():
+        print(f"  - {est.upper():<20}: {pts} pts")
+
+    print("\n" + "-" * 50)
+    print(f"RESULTADO FINAL: Estilo {estilo_inferido.upper()}")
+    print("-" * 50)
+
+    # Explicación personalizada según resultado único o empate (multimodal)
+    if estilo_inferido == "multimodal":
+        nombres_empatados = ", ".join(e.upper() for e in ganadores)
+        print(f"¿Por qué obtuviste este resultado?")
+        print(f"Se produjo un empate en el puntaje máximo ({max_puntos} puntos) entre los estilos:")
+        print(f"-> {nombres_empatados}.")
+        print(f"Esto significa que {descripciones_estilo['multimodal']}\n")
+
+        print("Métodos y técnicas recomendadas para tus estilos empatados:")
+        for est_emp in ganadores:
+            # Consultar al motor SLD la técnica específica de cada estilo empatado
+            sol_sub = list(resolver_sld([(est_emp, "tecnica", "?TecEspecifica")]))
+            tec_esp = resolver_valor("?TecEspecifica", sol_sub[0][0])
+            print(f"  * Para tu perfil {est_emp.upper()}: {tec_esp}.")
+    else:
+        print(f"¿Por qué obtuviste este resultado?")
+        print(f"Obtuviste la puntuación más alta en {estilo_inferido.upper()} ({max_puntos} puntos),")
+        print(f"lo que indica que {descripciones_estilo[estilo_inferido]}\n")
+        print(f"Técnica de aprendizaje recomendada:\n  * {tecnica_general}.")
+
+    print("\n" + "-" * 65)
+    print("TRAZA DE INFERENCIA LÓGICA (Explicación del Motor SLD):")
+    for paso in traza:
+        print(f"  - {paso}")
+    
