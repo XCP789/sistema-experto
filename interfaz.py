@@ -1,12 +1,20 @@
-from modeloVARK import diagnosticar_usuario
+# ==============================================================================
+# 1. IMPORTACIÓN DE LIBRERÍAS
+# ==============================================================================
+import os
+import sys
+import io
+import json
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import modeloVARK  # Importamos tu archivo con las reglas y el motor de inferencia
+
 
 # ==============================================================================
-# BANCO DE 16 PREGUNTAS VARK
-# Estructura de cada opción: (letra, texto_visible, {estilo: puntos_ocultos})
-# Los puntajes varían por pregunta (4 = mayor afinidad, 1 = menor afinidad)
+# 2. BANCO DE 16 PREGUNTAS Y PUNTAJES OCULTOS
 # ==============================================================================
 PREGUNTAS_VARK = [
-    # --- BLOQUE 1: Preguntas con enfoque principal Visual (4 pts) ---
+    # --- BLOQUE 1: Enfoque Visual ---
     ("1. Cuando necesitas llegar a una dirección nueva en la ciudad, ¿qué prefieres hacer?", [
         ("a", "Consultar un mapa digital o un croquis con las calles dibujadas.", {"visual": 4}),
         ("b", "Pedirle a alguien que te explique con voz clara por dónde ir.", {"auditivo": 3}),
@@ -32,7 +40,7 @@ PREGUNTAS_VARK = [
         ("d", "Pones el primer episodio para experimentar si te atrapa.", {"kinestesico": 1}),
     ]),
 
-    # --- BLOQUE 2: Preguntas con enfoque principal Auditivo (4 pts) ---
+    # --- BLOQUE 2: Enfoque Auditivo ---
     ("5. En una clase o conferencia, ¿qué hace que recuerdes mejor el tema?", [
         ("a", "Las diapositivas con imágenes y esquemas en pantalla.", {"visual": 2}),
         ("b", "El tono de voz del expositor, las anécdotas y los debates.", {"auditivo": 4}),
@@ -58,7 +66,7 @@ PREGUNTAS_VARK = [
         ("d", "Asistes a talleres presenciales o eventos relacionados.", {"kinestesico": 1}),
     ]),
 
-    # --- BLOQUE 3: Preguntas con enfoque principal Lectura/Escritura (4 pts) ---
+    # --- BLOQUE 3: Enfoque Lectura/Escritura ---
     ("9. Al preparar una exposición o presentación importante:", [
         ("a", "Diseñas diapositivas muy visuales con pocos textos.", {"visual": 2}),
         ("b", "Ensayas hablando en voz alta sin leer ningún papel.", {"auditivo": 3}),
@@ -84,7 +92,7 @@ PREGUNTAS_VARK = [
         ("d", "Ejercicios interactivos y simuladores para practicar.", {"kinestesico": 2}),
     ]),
 
-    # --- BLOQUE 4: Preguntas con enfoque principal Kinestésico (4 pts) ---
+    # --- BLOQUE 4: Enfoque Kinestésico ---
     ("13. Cuando quieres aprender a cocinar un platillo nuevo:", [
         ("a", "Miras fotografías de cada paso o la presentación final.", {"visual": 2}),
         ("b", "Pides consejos hablados a un familiar o amigo.", {"auditivo": 1}),
@@ -111,50 +119,121 @@ PREGUNTAS_VARK = [
     ]),
 ]
 
+
 # ==============================================================================
-# EJECUCIÓN DEL FORMULARIO (OPCIÓN ÚNICA)
+# 3. SERVIDOR LOCAL Y CONEXIÓN CON EL SISTEMA EXPERTO
 # ==============================================================================
-def ejecutar_encuesta():
-    puntajes = {
-        "visual": 0,
-        "auditivo": 0,
-        "lectura_escritura": 0,
-        "kinestesico": 0
-    }
-
-    print("CUESTIONARIO DE ESTILOS DE APRENDIZAJE (VARK)")
-    print("\b Instrucciones:")
-    print("- Responde las 16 preguntas segun lo que harías en cada situación.")
-    print("- Elige únicamente una opción (a, b, c o d) por cada pregunta.\n")
-
-    nombre_usuario = input("Ingresa tu nombre: ").strip()
-    if not nombre_usuario:
-        nombre_usuario = "usuario_1"
-
-    print()
-    opciones_validas = {"a", "b", "c", "d"}
-
+def preparar_preguntas_web():
+#   Quita los puntajes ocultos para enviar solo letras y textos al navegador
+    lista_publica = []
     for pregunta, opciones in PREGUNTAS_VARK:
-        print(pregunta)
+        opciones_limpias = []
         for letra, texto, _ in opciones:
-            # Solo se muestra la letra y el texto; los puntos permanecen ocultos
-            print(f"  {letra}) {texto}")
+            opciones_limpias.append({"letra": letra, "texto": texto})
+        lista_publica.append({"pregunta": pregunta, "opciones": opciones_limpias})
+    return lista_publica
 
-        while True:
-            seleccionada = input("Respuesta (a, b, c, d): ").strip().lower()
-            if seleccionada in opciones_validas:
-                break
-            print("  [!] Entrada no válida. Ingresa solo una letra: a, b, c o d.")
 
-        # Sumar los puntos ocultos correspondientes a la única opción elegida
-        for letra, _, pesos in opciones:
-            if letra == seleccionada:
-                for estilo, valor in pesos.items():
-                    puntajes[estilo] += valor
-        print()
+class ServidorVARK(BaseHTTPRequestHandler):
+    # Cuando el navegador abre http://localhost:8000
+    def do_GET(self):
+        if self.path == "/":
+            # Buscar y leer el archivo index.html que está en la misma carpeta
+            ruta_html = os.path.join(os.path.dirname(__file__), "index.html")
+            with open(ruta_html, "r", encoding="utf-8") as archivo:
+                html_base = archivo.read()
 
-    # Enviar los puntajes acumulados al Sistema Experto para su inferencia
-    diagnosticar_usuario(nombre_usuario, puntajes)
+            preguntas_json = json.dumps(preparar_preguntas_web(), ensure_ascii=False)
+            pagina_lista = html_base.replace("__PREGUNTAS__", preguntas_json)
 
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(pagina_lista.encode("utf-8"))
+
+    # Cuando el usuario presiona "Obtener Diagnóstico"
+    def do_POST(self):
+        if self.path == "/diagnosticar":
+            tamano = int(self.headers["Content-Length"])
+            datos_recibidos = json.loads(self.rfile.read(tamano).decode("utf-8"))
+
+            nombre = datos_recibidos["nombre"]
+            respuestas = datos_recibidos["respuestas"]
+
+            # 1. Sumar los puntajes ocultos según las opciones elegidas
+            puntajes = {"visual": 0, "auditivo": 0, "lectura_escritura": 0, "kinestesico": 0}
+            for i in range(len(respuestas)):
+                letra_elegida = respuestas[i]
+                opciones_pregunta = PREGUNTAS_VARK[i][1]
+                for letra, _, puntos in opciones_pregunta:
+                    if letra == letra_elegida:
+                        for estilo, valor in puntos.items():
+                            puntajes[estilo] += valor
+
+            # 2. Limpiar hechos previos de este usuario por si repite el test
+            hechos_viejos = []
+            for hecho in modeloVARK.hechos:
+                if hecho[0] == nombre and hecho[1] == "prefiere":
+                    hechos_viejos.append(hecho)
+            for hecho in hechos_viejos:
+                modeloVARK.hechos.remove(hecho)
+
+            # 3. Ejecutar el Sistema Experto y capturar lo que imprime en consola
+            consola_normal = sys.stdout
+            captura_texto = io.StringIO()
+            sys.stdout = captura_texto
+
+            modeloVARK.diagnosticar_usuario(nombre, puntajes)
+
+            sys.stdout = consola_normal
+            salida_completa = captura_texto.getvalue()
+
+            # 4. Extraer solo el estilo y la recomendación pedagógica (sin la traza técnica)
+            estilo_final = "DESCONOCIDO"
+            lineas_explicacion = []
+            empezar_a_guardar = False
+
+            for linea in salida_completa.splitlines():
+                if "RESULTADO FINAL: Estilo " in linea:
+                    estilo_final = linea.split("RESULTADO FINAL: Estilo ")[1].strip()
+                    empezar_a_guardar = True
+                    continue
+
+                if "EXPLICACIÓN LÓGICA" in linea or "TRAZA DE INFERENCIA" in linea:
+                    break
+
+                if empezar_a_guardar:
+                    if linea.strip().startswith("---") or linea.strip().startswith("==="):
+                        continue
+                    lineas_explicacion.append(linea)
+
+            # 5. Enviar respuesta a la página web
+            respuesta = {
+                "nombre": nombre,
+                "estilo": estilo_final,
+                "puntajes": puntajes,
+                "explicacion": "\n".join(lineas_explicacion).strip()
+            }
+
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(json.dumps(respuesta, ensure_ascii=False).encode("utf-8"))
+
+    # Evitar mensajes técnicos extra en la terminal
+    def log_message(self, format, *args):
+        pass
+
+
+# ==============================================================================
+# 4. INICIO DEL PROGRAMA
+# ==============================================================================
 if __name__ == "__main__":
-    ejecutar_encuesta()
+    PUERTO = 8000
+    direccion = f"http://localhost:{PUERTO}"
+    print("Abriendo interfaz web del Sistema Experto VARK en:", direccion)
+
+    HTTPServer.allow_reuse_address = True
+    servidor = HTTPServer(("localhost", PUERTO), ServidorVARK)
+    webbrowser.open(direccion)
+    servidor.serve_forever()
